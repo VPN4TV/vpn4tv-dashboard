@@ -11,11 +11,12 @@ import { useI18n } from "../app/i18n";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
 import { StreamErrorBanner } from "../components/StreamBanner";
-import { EmptyState, IconButton, MenuItem, OthersMenu, SearchInput, Spinner, SubMenu } from "../components/ui";
+import { Button, EmptyState, IconButton, MenuItem, OthersMenu, SearchInput, Spinner, SubMenu } from "../components/ui";
 import { LogLevel } from "../gen/daemon/started_service_pb";
 import { ansiColorCss, parseAnsi, parseCssColor, stripAnsi, type Rgb } from "../lib/ansi";
 import { canShare, shareError, shareFile } from "../lib/sharing";
 import styles from "./LogsView.module.css";
+import { SendToSupportDialog } from "./SendToSupportDialog";
 
 const MAX_VISIBLE_LOGS = 1000;
 
@@ -67,6 +68,8 @@ export function LogsView() {
   const [search, setSearch] = useState("");
   const viewRef = useRef<HTMLDivElement>(null);
   const background = useLogBackground();
+  // VPN4TV: «Send to support», as on Android and the Apple apps.
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const effectiveLevel = level ?? logs.data.defaultLevel ?? LogLevel.INFO;
 
@@ -157,6 +160,11 @@ export function LogsView() {
         title={t("Logs")}
         actions={
           <>
+            {host !== null && (
+              <Button size="small" onClick={() => setSupportOpen(true)}>
+                {t("Send to support")}
+              </Button>
+            )}
             <IconButton
               active={paused}
               title={paused ? t("Resume scrolling") : t("Pause scrolling")}
@@ -214,6 +222,13 @@ export function LogsView() {
       </div>
       <StreamErrorBanner error={outage} />
       {body}
+      {supportOpen && host !== null && (
+        <SendToSupportDialog
+          host={host}
+          logLines={() => logs.data.entries.map((entry) => stripAnsi(entry.message))}
+          onClose={() => setSupportOpen(false)}
+        />
+      )}
     </div>
   );
 }

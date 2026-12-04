@@ -7,6 +7,7 @@ import { useI18n } from "../app/i18n";
 import { Icon } from "../components/Icon";
 import { Brand, Button, Dialog, Spinner } from "../components/ui";
 import styles from "./ConnectionErrorView.module.css";
+import { SendToSupportDialog } from "./SendToSupportDialog";
 
 export function DesktopSetupView(props: {
   host: DesktopHost;
@@ -28,6 +29,8 @@ export function DesktopSetupView(props: {
   // administrator password out of nowhere needs a word of explanation first.
   const [confirmingInstall, setConfirmingInstall] = useState(false);
   const [installOffered, setInstallOffered] = useState(false);
+  // VPN4TV: «Send to support» here too: whoever cannot reach the service needs it most.
+  const [supportOpen, setSupportOpen] = useState(false);
   // An outdated service is as blocking as a missing one, and it also carries an
   // outdated service definition — the descriptor limit shipped in 1.0.0-beta.7
   // only lands when the service is reinstalled. Leaving it behind a button meant
@@ -164,6 +167,12 @@ export function DesktopSetupView(props: {
                 </Button>
               )}
             </div>
+          )}
+          <div className="row-actions" style={{ marginTop: 8 }}>
+            <Button onClick={() => setSupportOpen(true)}>{t("Send to support")}</Button>
+          </div>
+          {supportOpen && (
+            <SendToSupportDialog host={host} logLines={() => []} onClose={() => setSupportOpen(false)} />
           )}
           {props.serversState.servers.length > 0 && (
             <div className={styles.connectionErrorSwitch}>

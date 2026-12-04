@@ -169,6 +169,12 @@ export interface VPN4TVSubscriptionInfo {
   expireEpochSec?: number;
 }
 
+/** «Send to support»: sent now, kept to go by itself, or neither; the code is shown either way. */
+export interface VPN4TVSupportReportResult {
+  code: string;
+  outcome: "sent" | "saved" | "failed";
+}
+
 export interface VPN4TVOnboardingSession {
   uuid: string;
   code: string;
@@ -299,6 +305,8 @@ export interface DesktopHost {
     vpn4tvRunningApplications(): Promise<string[]>;
     /** Pick an application on disk; returns the name sing-box matches on. */
     vpn4tvPickApplication(): Promise<string | null>;
+    /** «Send to support»: the Logs screen's lines and this computer's state under a short code. */
+    vpn4tvSendSupportReport(logLines: string[]): Promise<VPN4TVSupportReportResult>;
     onChanged(listener: () => void): () => void;
     create(init: DesktopProfileCreate): Promise<void>;
     updateMetadata(id: string, patch: DesktopProfilePatch): Promise<void>;
