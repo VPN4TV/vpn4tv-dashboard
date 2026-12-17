@@ -749,6 +749,13 @@ button.select:disabled {
   max-width: min(320px, 86vw);
 }
 
+/* VPN4TV: a list as wide as its longest line (server names with their
+   delays), whatever the width of the control that opens it. */
+.menu.select-menu.wide {
+  width: max-content;
+  max-width: min(480px, 92vw);
+}
+
 .toggle-line {
   display: flex;
   gap: var(--space-12);
@@ -1360,6 +1367,17 @@ button.settings-row:focus-visible {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+/* A long label wraps instead of running out of the dialog: the Russian
+   "Telegram won't open? Use our proxy" is wider than the column. */
+.vpn4tv-onboarding-side .button {
+  height: auto;
+  min-height: var(--control-height);
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-6);
+  white-space: normal;
+  text-align: center;
 }
 
 /* Text for screen readers only. */

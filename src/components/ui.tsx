@@ -490,6 +490,8 @@ export function Select<T extends string | number>(props: {
   onChange: (value: T) => void;
   disabled?: boolean;
   inline?: boolean;
+  /** VPN4TV: the list may be wider than the control, to show long lines whole. */
+  wideMenu?: boolean;
   placeholder?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -497,7 +499,7 @@ export function Select<T extends string | number>(props: {
   const listRef = useRef<HTMLDivElement>(null);
   useDismiss(ref, open, () => setOpen(false));
   useMenuPopover(ref, listRef, open, () => setOpen(false), {
-    width: props.inline ? "min-anchor" : "anchor",
+    width: props.inline || props.wideMenu ? "min-anchor" : "anchor",
   });
 
   const selected = props.options.find((option) => option.value === props.value);
@@ -555,7 +557,9 @@ export function Select<T extends string | number>(props: {
           className={
             props.inline
               ? "menu popover-menu select-menu grow"
-              : "menu popover-menu select-menu"
+              : props.wideMenu
+                ? "menu popover-menu select-menu wide"
+                : "menu popover-menu select-menu"
           }
           role="listbox"
           ref={listRef}

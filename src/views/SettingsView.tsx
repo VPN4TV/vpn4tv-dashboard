@@ -519,7 +519,7 @@ function UpdateSettingsSection({ host }: { host: DesktopHost }) {
 
   return (
     <div>
-      <div className="list-section-title">{t("Update")}</div>
+      <div className="list-section-title">{t("Updates")}</div>
       <div className={styles.settingsList}>
         {updates.stableTrackAvailable && (
           <div className="settings-row">

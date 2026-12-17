@@ -251,6 +251,7 @@ export function VPN4TVHomeView() {
             <div className={styles.server}>
               <span className="secondary-text">{t("Server")}</span>
               <Select<string>
+                wideMenu
                 options={serverGroup.items.map((item) => ({
                   value: item.tag,
                   label:

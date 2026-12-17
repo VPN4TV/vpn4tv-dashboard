@@ -427,6 +427,8 @@ export const TRANSLATIONS = {
   "Last Updated": { "zh-Hans": "最后更新", "zh-Hant": "最後更新", "fa": "آخرین به‌روزرسانی", "ru": "Последнее обновление" },
   "Create": { "zh-Hans": "创建", "zh-Hant": "創建", "fa": "ایجاد", "ru": "Создать" },
   "Update": { "zh-Hans": "更新", "zh-Hant": "更新", "fa": "به‌روزرسانی", "ru": "Обновить" },
+  // VPN4TV: the settings section; "Update" above is the button, and in Russian the two differ.
+  "Updates": { "zh-Hans": "更新", "zh-Hant": "更新", "fa": "به‌روزرسانی", "ru": "Обновления" },
   "Import": { "zh-Hans": "导入", "zh-Hant": "導入", "fa": "وارد کردن", "ru": "Импорт" },
   "Edit Profile": { "zh-Hans": "编辑配置", "zh-Hant": "編輯配置", "fa": "ویرایش پیکربندی", "ru": "Изменить конфигурацию" },
   "Edit Content": { "zh-Hans": "编辑内容", "zh-Hant": "編輯內容", "fa": "ویرایش محتوا", "ru": "Изменить содержимое" },
