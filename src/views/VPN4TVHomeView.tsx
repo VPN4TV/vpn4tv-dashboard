@@ -25,7 +25,7 @@ import styles from "./VPN4TVHomeView.module.css";
 
 export function VPN4TVHomeView() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const host = useLocalDesktopHost();
   const serviceStatus = useStream(api.serviceStatus);
   const status = useStream(api.status);
@@ -218,7 +218,7 @@ export function VPN4TVHomeView() {
 
       {subscription !== null && (
         <div className={styles.subscription}>
-          {subscriptionExpiry(subscription, t)}
+          {subscriptionExpiry(subscription, t, language)}
           {subscription.total !== undefined && subscription.total > 0 && (
             <span>
               {formatBytes((subscription.upload ?? 0) + (subscription.download ?? 0))} /{" "}
@@ -325,6 +325,7 @@ function expired(info: VPN4TVSubscriptionInfo | null): boolean {
 function subscriptionExpiry(
   info: VPN4TVSubscriptionInfo,
   t: (key: "Expired") => string,
+  language: string,
 ) {
   if (info.expireEpochSec === undefined || info.expireEpochSec <= 0) {
     return null;
@@ -333,5 +334,7 @@ function subscriptionExpiry(
   if (date.getTime() < Date.now()) {
     return <span className={styles.expired}>{t("Expired")}</span>;
   }
-  return <span>{date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>;
+  // In the interface's language, not the system's: an English window on a
+  // Russian system showed "2 янв. 2027 г.".
+  return <span>{date.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" })}</span>;
 }
