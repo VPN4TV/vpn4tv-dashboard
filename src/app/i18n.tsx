@@ -87,7 +87,7 @@ export function I18nProvider(props: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
+    document.documentElement.dir = language === "fa" || language === "ar" ? "rtl" : "ltr";
   }, [language]);
 
   const value = useMemo<I18n>(

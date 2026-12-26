@@ -33,6 +33,16 @@ export function detectSystemLanguage(): Language {
     if (lower.startsWith("ru")) {
       return "ru";
     }
+    // VPN4TV: the Brazilian text serves every Portuguese but Portugal's, as on Android.
+    if (lower.startsWith("pt")) {
+      return lower.startsWith("pt-pt") ? "pt-PT" : "pt-BR";
+    }
+    if (lower.startsWith("uk")) {
+      return "uk";
+    }
+    if (lower.startsWith("ar")) {
+      return "ar";
+    }
     if (lower.startsWith("en")) {
       return "en";
     }
