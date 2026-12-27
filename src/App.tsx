@@ -611,6 +611,9 @@ function DesktopApp(props: { host: DesktopHost }) {
   );
 }
 
+/** How long the service must stay failed before the failure is shown (see the effect in Shell). */
+const FATAL_SETTLE_MILLISECONDS = 1500;
+
 function GlobalErrorDialog() {
   const { t } = useI18n();
   const message = useCurrentError();
@@ -690,15 +693,23 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
     serviceStatusType === ServiceStatus_Type.FATAL
       ? serviceStatus.data.status?.errorMessage || t("Service failed to start")
       : null;
+  // VPN4TV: a start that failed may be followed at once by another: without the
+  // server the core refused, without Russia direct, without the app's own way
+  // past the tunnel (the desktop client, main/profiles.ts). Only a failure that
+  // stays is told: the window came up over a connection that worked.
   useEffect(() => {
     if (fatalError === null) {
       reportedFatalError.current = null;
       return;
     }
-    if (reportedFatalError.current !== fatalError) {
+    if (reportedFatalError.current === fatalError) {
+      return;
+    }
+    const settled = setTimeout(() => {
       reportedFatalError.current = fatalError;
       showError(fatalError);
-    }
+    }, FATAL_SETTLE_MILLISECONDS);
+    return () => clearTimeout(settled);
   }, [fatalError]);
 
   const lostError = useStreamOutage(

@@ -9,8 +9,8 @@ export const LANGUAGES: { value: Language; label: string }[] = [
   { value: "zh-Hant", label: "繁體中文" },
   { value: "fa", label: "فارسی" },
   { value: "ru", label: "Русский" },
-  { value: "pt-BR", label: "Português (Brasil)" },
-  { value: "pt-PT", label: "Português (Portugal)" },
+  { value: "pt-BR", label: "Português (BR)" },
+  { value: "pt-PT", label: "Português (PT)" },
   { value: "uk", label: "Українська" },
   { value: "ar", label: "العربية" },
 ];
