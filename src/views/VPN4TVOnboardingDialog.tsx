@@ -19,6 +19,7 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
   const [offline, setOffline] = useState(false);
   const [expired, setExpired] = useState(false);
   const [manualImport, setManualImport] = useState(false);
+  const [proxy, setProxy] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,6 +28,7 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
       .then((started) => {
         if (!cancelled) {
           setSession(started);
+          setProxy(started.proxyUrl);
         }
       })
       .catch(showError);
@@ -40,6 +42,9 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
           break;
         case "error":
           setFailure(event.message);
+          break;
+        case "proxy":
+          setProxy(event.link);
           break;
         case "offline":
           setOffline(true);
@@ -69,6 +74,7 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
     setExpired(false);
     setOffline(false);
     setSession(null);
+    setProxy(null);
     props.host.vpn4tvOnboarding.restart().then(setSession).catch(showError);
   };
 
@@ -108,9 +114,13 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
                 <Button variant="primary" onClick={() => open(session.deepLink)}>
                   {t("Open Telegram")}
                 </Button>
-                <Button onClick={() => open(session.proxyUrl)}>
-                  {t("Telegram won't open? Use our proxy")}
-                </Button>
+                {/* The server names the proxy some seconds after the dialog has opened: the place is kept, so that
+                    nothing moves under the pointer. */}
+                <div style={{ visibility: proxy === null ? "hidden" : "visible" }}>
+                  <Button onClick={() => proxy !== null && open(proxy)}>
+                    {t("Telegram won't open? Use our proxy")}
+                  </Button>
+                </div>
               </div>
             </div>
             )

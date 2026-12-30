@@ -181,13 +181,15 @@ export interface VPN4TVOnboardingSession {
   codeDisplay: string;
   qrLink: string;
   deepLink: string;
-  proxyUrl: string;
+  /** Our proxy for Telegram, while the server names one; a change comes as an event. */
+  proxyUrl: string | null;
 }
 
 export type VPN4TVOnboardingEvent =
   | { type: "user"; name: string }
   | { type: "imported"; profileName: string }
   | { type: "error"; message: string }
+  | { type: "proxy"; link: string | null }
   | { type: "offline" }
   | { type: "expired" };
 
