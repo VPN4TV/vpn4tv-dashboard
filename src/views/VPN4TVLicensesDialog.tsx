@@ -12,6 +12,10 @@ interface OssLibrary {
 }
 
 const LIBRARIES: OssLibrary[] = [
+  // The application itself: a fork of sing-box-for-desktop, © 2022 nekohasekai, © 2026 VPN4TV LLC. The
+  // notice and the text of the licence lie in resources/licenses of the installed application.
+  { name: "VPN4TV", license: "GPLv3 or later", url: "github.com/VPN4TV/vpn4tv-desktop" },
+  { name: "sing-box-for-desktop", license: "GPLv3 or later", url: "github.com/SagerNet/sing-box-for-desktop" },
   { name: "sing-box", license: "GPLv3", url: "github.com/SagerNet/sing-box" },
   { name: "Xray-core", license: "MPLv2", url: "github.com/XTLS/Xray-core" },
   { name: "Outline SDK", license: "Apache 2.0", url: "github.com/Jigsaw-Code/outline-sdk" },

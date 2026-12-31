@@ -115,34 +115,26 @@ export function SettingsView() {
               title={t("Open Source Licenses")}
               onClick={() => setLicenses(true)}
             />
-            <NavRow
-              icon="description"
-              title={t("Documentation")}
-              href="https://sing-box.sagernet.org"
-              contextMenu={
-                host !== null ? (
-                  <>
-                    <MenuLink href="https://sing-box.sagernet.org/changelog/">
-                      {t("Changelog")}
-                    </MenuLink>
-                    <MenuLink href="https://sing-box.sagernet.org/configuration/">
-                      {t("Configuration")}
-                    </MenuLink>
-                  </>
-                ) : undefined
-              }
-            />
+            {/* VPN4TV: the application links to its own source and releases; the
+                documentation of sing-box is for the dashboard in a browser. */}
+            {host === null && (
+              <NavRow
+                icon="description"
+                title={t("Documentation")}
+                href="https://sing-box.sagernet.org"
+              />
+            )}
             <NavRow
               icon="code"
               title={t("Source Code")}
               href={
                 host !== null
-                  ? "https://github.com/SagerNet/sing-box"
+                  ? "https://github.com/VPN4TV/vpn4tv-desktop"
                   : "https://github.com/SagerNet/sing-box-dashboard"
               }
               contextMenu={
                 host !== null ? (
-                  <MenuLink href="https://github.com/SagerNet/sing-box/releases">
+                  <MenuLink href="https://github.com/VPN4TV/vpn4tv-desktop/releases">
                     {t("Releases")}
                   </MenuLink>
                 ) : undefined
