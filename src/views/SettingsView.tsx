@@ -42,7 +42,7 @@ import { VPN4TVLicensesDialog } from "./VPN4TVLicensesDialog";
 import { VPN4TVPerAppDialog, loadPerAppProxy } from "./VPN4TVPerAppDialog";
 
 export function SettingsView() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const host = useDesktopHost();
   const localHost = useLocalDesktopHost();
   const [manualImport, setManualImport] = useState(false);
@@ -102,6 +102,12 @@ export function SettingsView() {
               icon="info"
               title={t("Support @vpn4tv_support")}
               href="https://t.me/vpn4tv_support"
+            />
+            {/* VPN4TV: the page is Russian; #en opens its English part, as in the Android app. */}
+            <NavRow
+              icon="visibility_off"
+              title={t("Privacy Policy")}
+              href={language === "ru" ? "https://vpn4tv.com/privacy" : "https://vpn4tv.com/privacy#en"}
             />
             {/* VPN4TV: the core is GPLv3 — naming what we build on is required. */}
             <NavRow
