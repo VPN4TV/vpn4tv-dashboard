@@ -46,6 +46,9 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
         case "proxy":
           setProxy(event.link);
           break;
+        case "online":
+          setOffline(false);
+          break;
         case "offline":
           setOffline(true);
           break;

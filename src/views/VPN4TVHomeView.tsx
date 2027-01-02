@@ -44,8 +44,11 @@ export function VPN4TVHomeView() {
 
   const statusType = serviceStatus.data.status?.status;
   const started = statusType === ServiceStatus_Type.STARTED;
-  const transitioning =
-    statusType === ServiceStatus_Type.STARTING || statusType === ServiceStatus_Type.STOPPING;
+  // A start of ours from the press on: the app prepares it first, then the service has it.
+  const [connecting, setConnecting] = useState(false);
+  const cancelled = useRef(false);
+  const starting = !started && (connecting || statusType === ServiceStatus_Type.STARTING);
+  const transitioning = starting || statusType === ServiceStatus_Type.STOPPING;
 
   useEffect(() => {
     if (host === null) {
@@ -145,7 +148,18 @@ export function VPN4TVHomeView() {
     if (host === null) {
       return;
     }
-    setBusy(true);
+    if (started || starting) {
+      // A start that is under way ends here too: with a bad network it takes most of a minute.
+      cancelled.current = true;
+      setBusy(true);
+      host.service
+        .stop()
+        .catch(showError)
+        .finally(() => setBusy(false));
+      return;
+    }
+    cancelled.current = false;
+    setConnecting(true);
     const start = async () => {
       // A renewed subscription still has the expired servers on disk; refresh
       // first or the user connects to nothing and blames the app.
@@ -159,11 +173,17 @@ export function VPN4TVHomeView() {
           setUpdating(false);
         }
       }
-      await host.service.start();
+      if (!cancelled.current) {
+        await host.service.start();
+      }
     };
-    (started ? host.service.stop() : start())
-      .catch(showError)
-      .finally(() => setBusy(false));
+    start()
+      .catch((error: unknown) => {
+        if (!cancelled.current) {
+          showError(error);
+        }
+      })
+      .finally(() => setConnecting(false));
   };
 
   const update = () => {
@@ -179,7 +199,7 @@ export function VPN4TVHomeView() {
 
   const statusLabel = started
     ? t("Connected")
-    : statusType === ServiceStatus_Type.STARTING
+    : starting
       ? t("Connecting")
       : statusType === ServiceStatus_Type.STOPPING
         ? t("Disconnecting")
@@ -240,10 +260,10 @@ export function VPN4TVHomeView() {
         <Button
           variant="primary"
           className={styles.connect}
-          disabled={busy || transitioning || selected === null}
+          disabled={busy || statusType === ServiceStatus_Type.STOPPING || (selected === null && !starting)}
           onClick={toggle}
         >
-          {started ? t("Disconnect") : t("Connect")}
+          {started ? t("Disconnect") : starting ? t("Cancel") : t("Connect")}
         </Button>
 
         {started && serverGroup !== null && serverGroup.items.length > 0 && (

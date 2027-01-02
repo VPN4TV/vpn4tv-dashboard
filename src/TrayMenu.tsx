@@ -180,12 +180,13 @@ function TrayMenuContent(props: { host: DesktopHost }) {
   const connected = connection.phase === "connected";
   const statusType = serviceStatus.data.status?.status ?? ServiceStatus_Type.IDLE;
   const started = statusType === ServiceStatus_Type.STARTED;
+  // VPN4TV: a start of ours from the press on, before the service knows of it: the same switch ends it.
+  const [starting, setStarting] = useState(false);
   const switchOn =
+    starting ||
     started ||
     statusType === ServiceStatus_Type.STARTING ||
     statusType === ServiceStatus_Type.STOPPING;
-  const transitioning =
-    statusType === ServiceStatus_Type.STARTING || statusType === ServiceStatus_Type.STOPPING;
 
   useEffect(() => {
     if (started) {
@@ -193,13 +194,21 @@ function TrayMenuContent(props: { host: DesktopHost }) {
     }
   }, [started, api]);
 
+  const cancelled = useRef(false);
   const toggleService = (value: boolean) => {
-    setBusy(true);
+    cancelled.current = !value;
+    setStarting(value);
+    setBusy(!value);
     (value ? host.service.start() : host.service.stop())
-      .catch(showError)
+      .catch((error: unknown) => {
+        if (!value || !cancelled.current) {
+          showError(error);
+        }
+      })
       .finally(() => {
         api.serviceStatus.reconnectNow();
         setBusy(false);
+        setStarting(false);
       });
   };
 
@@ -253,12 +262,13 @@ function TrayMenuContent(props: { host: DesktopHost }) {
       >
         <div className={styles.panel} data-tray-panel>
           <div className={styles.header}>
-            <span className={styles.title}>sing-box</span>
+            <span className={styles.title}>VPN4TV</span>
             {connected ? (
               <Switch
                 label={t("Service")}
                 value={switchOn}
-                disabled={busy || transitioning || (!switchOn && profiles.length === 0)}
+                // VPN4TV: a start that is under way can be ended too.
+                disabled={busy || statusType === ServiceStatus_Type.STOPPING || (!switchOn && profiles.length === 0)}
                 onChange={toggleService}
               />
             ) : (

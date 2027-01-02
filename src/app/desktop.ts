@@ -191,6 +191,7 @@ export type VPN4TVOnboardingEvent =
   | { type: "error"; message: string }
   | { type: "proxy"; link: string | null }
   | { type: "offline" }
+  | { type: "online" }
   | { type: "expired" };
 
 export interface DesktopHost {
