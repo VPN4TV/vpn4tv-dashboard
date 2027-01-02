@@ -47,6 +47,8 @@ export function VPN4TVHomeView() {
   // A start of ours from the press on: the app prepares it first, then the service has it.
   const [connecting, setConnecting] = useState(false);
   const cancelled = useRef(false);
+  /** When Connect was pressed: the second click of a double one is not a Cancel. */
+  const pressedAt = useRef(0);
   const starting = !started && (connecting || statusType === ServiceStatus_Type.STARTING);
   const transitioning = starting || statusType === ServiceStatus_Type.STOPPING;
 
@@ -148,6 +150,9 @@ export function VPN4TVHomeView() {
     if (host === null) {
       return;
     }
+    if (starting && Date.now() - pressedAt.current < 800) {
+      return;
+    }
     if (started || starting) {
       // A start that is under way ends here too: with a bad network it takes most of a minute.
       cancelled.current = true;
@@ -159,6 +164,7 @@ export function VPN4TVHomeView() {
       return;
     }
     cancelled.current = false;
+    pressedAt.current = Date.now();
     setConnecting(true);
     const start = async () => {
       // A renewed subscription still has the expired servers on disk; refresh
