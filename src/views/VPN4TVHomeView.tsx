@@ -46,7 +46,8 @@ export function VPN4TVHomeView() {
   const started = statusType === ServiceStatus_Type.STARTED;
   // A start of ours from the press on: the app prepares it first, then the service has it.
   const [connecting, setConnecting] = useState(false);
-  const cancelled = useRef(false);
+  /** Each Connect has its number; a Cancel, or a later Connect, makes the earlier ones nobody's. */
+  const turn = useRef(0);
   /** When Connect was pressed: the second click of a double one is neither a Cancel nor a Disconnect. */
   const pressedAt = useRef(0);
   const starting = !started && (connecting || statusType === ServiceStatus_Type.STARTING);
@@ -154,8 +155,10 @@ export function VPN4TVHomeView() {
       return;
     }
     if (started || starting) {
-      // A start that is under way ends here too: with a bad network it takes most of a minute.
-      cancelled.current = true;
+      // A start that is under way ends here too: with a bad network it takes most of a minute. The screen does not
+      // wait for what was being prepared.
+      turn.current += 1;
+      setConnecting(false);
       setBusy(true);
       host.service
         .stop()
@@ -163,7 +166,8 @@ export function VPN4TVHomeView() {
         .finally(() => setBusy(false));
       return;
     }
-    cancelled.current = false;
+    const mine = ++turn.current;
+    const wanted = () => turn.current === mine;
     pressedAt.current = Date.now();
     setConnecting(true);
     const start = async () => {
@@ -179,17 +183,21 @@ export function VPN4TVHomeView() {
           setUpdating(false);
         }
       }
-      if (!cancelled.current) {
+      if (wanted()) {
         await host.service.start();
       }
     };
     start()
       .catch((error: unknown) => {
-        if (!cancelled.current) {
+        if (wanted()) {
           showError(error);
         }
       })
-      .finally(() => setConnecting(false));
+      .finally(() => {
+        if (wanted()) {
+          setConnecting(false);
+        }
+      });
   };
 
   const update = () => {
