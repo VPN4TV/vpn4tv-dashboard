@@ -47,7 +47,7 @@ export function VPN4TVHomeView() {
   // A start of ours from the press on: the app prepares it first, then the service has it.
   const [connecting, setConnecting] = useState(false);
   const cancelled = useRef(false);
-  /** When Connect was pressed: the second click of a double one is not a Cancel. */
+  /** When Connect was pressed: the second click of a double one is neither a Cancel nor a Disconnect. */
   const pressedAt = useRef(0);
   const starting = !started && (connecting || statusType === ServiceStatus_Type.STARTING);
   const transitioning = starting || statusType === ServiceStatus_Type.STOPPING;
@@ -150,7 +150,7 @@ export function VPN4TVHomeView() {
     if (host === null) {
       return;
     }
-    if (starting && Date.now() - pressedAt.current < 800) {
+    if ((started || starting) && Date.now() - pressedAt.current < 800) {
       return;
     }
     if (started || starting) {
