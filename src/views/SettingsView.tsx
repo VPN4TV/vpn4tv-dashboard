@@ -24,7 +24,7 @@ import { LanguageSelect, useI18n } from "../app/i18n";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
 import { ReachabilityIndicator, useServerReachability } from "../components/ReachabilityIndicator";
-import { Button, Dialog, Field, IconButton, MenuItem, MenuLink, NavRow, SecretInput, Select, Spinner, ThemeMenu, ThemeSelect, useContextMenu } from "../components/ui";
+import { Button, Dialog, Field, IconButton, MenuItem, MenuLink, NavRow, SecretInput, Select, Spinner, Switch, ThemeMenu, ThemeSelect, useContextMenu } from "../components/ui";
 import {
   DEFAULT_DARK_THEME_NAME,
   DEFAULT_LIGHT_THEME_NAME,
@@ -39,7 +39,9 @@ import { cx } from "../lib/cx";
 import { loadStoredJson, saveStoredJson } from "../lib/storage";
 import { VPN4TVManualImportDialog } from "./VPN4TVManualImportDialog";
 import { VPN4TVLicensesDialog } from "./VPN4TVLicensesDialog";
+import { VPN4TVNetworksDialog, loadQuietNetworks } from "./VPN4TVNetworksDialog";
 import { VPN4TVPerAppDialog, loadPerAppProxy } from "./VPN4TVPerAppDialog";
+import { VPN4TVShortcutsDialog } from "./VPN4TVShortcutsDialog";
 
 export function SettingsView() {
   const { t, language } = useI18n();
@@ -47,6 +49,7 @@ export function SettingsView() {
   const localHost = useLocalDesktopHost();
   const [manualImport, setManualImport] = useState(false);
   const [licenses, setLicenses] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
 
   return (
     <div className="page">
@@ -55,6 +58,7 @@ export function SettingsView() {
         <VPN4TVManualImportDialog host={host} onClose={() => setManualImport(false)} />
       )}
       {licenses && <VPN4TVLicensesDialog onClose={() => setLicenses(false)} />}
+      {shortcuts && <VPN4TVShortcutsDialog onClose={() => setShortcuts(false)} />}
       <div className="settings-stack">
         <div className="nav-list">
           {/* VPN4TV: parity with Android/Apple — paste links without Telegram. */}
@@ -87,7 +91,12 @@ export function SettingsView() {
             title={host !== null ? t("Remote Control") : t("Servers")}
             onClick={() => navigate("settings/servers")}
           />
+          {localHost !== null && (
+            <NavRow icon="tune" title={t("Keyboard shortcuts")} onClick={() => setShortcuts(true)} />
+          )}
         </div>
+        {/* VPN4TV: for another computer, or for this one after its system was installed anew. */}
+        {localHost !== null && <VPN4TVKeysSection host={localHost} />}
         <div>
           <div className="list-section-title">{t("About")}</div>
           <div className="nav-list">
@@ -143,6 +152,51 @@ export function SettingsView() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function VPN4TVKeysSection({ host }: { host: DesktopHost }) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  const [added, setAdded] = useState<number | null>(null);
+  return (
+    <div>
+      <div className="list-section-title">{t("Keys")}</div>
+      <div className="nav-list">
+        <NavRow icon="save" title={t("Save the keys to a file")} onClick={() => setAsking(true)} />
+        <NavRow
+          icon="folder"
+          title={t("Take keys from a file")}
+          detail={added === null ? undefined : t("New keys: {count}", { count: added })}
+          onClick={() => {
+            setAdded(null);
+            host.profiles.vpn4tvTakeKeys().then(setAdded).catch(showError);
+          }}
+        />
+      </div>
+      {asking && (
+        <Dialog onClose={() => setAsking(false)}>
+          <h3>{t("Save the keys to a file")}</h3>
+          <p className="dialog-message">
+            {t(
+              "For another computer, or for this one after its system was installed anew. Whoever has the file can use your keys.",
+            )}
+          </p>
+          <div className="row-actions dialog-actions">
+            <Button onClick={() => setAsking(false)}>{t("Cancel")}</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAsking(false);
+                host.profiles.vpn4tvSaveKeys().catch(showError);
+              }}
+            >
+              {t("Save")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
@@ -207,6 +261,10 @@ function AppSettingsContent({
   );
   const [perApp, setPerApp] = useState(false);
   const [perAppValue, setPerAppValue] = useState(loadPerAppProxy);
+  const [networks, setNetworks] = useState(false);
+  const [quietNetworks, setQuietNetworks] = useState(loadQuietNetworks);
+  const [proxyMode, setProxyMode] = useState(() => loadStoredJson("vpn4tv-proxy-mode") === true);
+  const [killSwitch, setKillSwitch] = useState(() => loadStoredJson("vpn4tv-kill-switch") === true);
 
   useEffect(() => {
     let stale = false;
@@ -355,6 +413,48 @@ function AppSettingsContent({
                       } · ${perAppValue.apps.length}`}
                 </span>
               </button>
+              {/* VPN4TV: at home behind a router with a VPN, for one. */}
+              <button type="button" className="settings-row" onClick={() => setNetworks(true)}>
+                <span className="settings-row-label">{t("Networks without VPN")}</span>
+                <span className="secondary-text">
+                  {quietNetworks.length === 0 ? t("None") : quietNetworks.map(({ name }) => name).join(", ")}
+                </span>
+              </button>
+              <div className="settings-row">
+                <div className={styles.rowText}>
+                  <span className="settings-row-label">{t("Proxy instead of the VPN")}</span>
+                  <span className="hint">
+                    {t("Only the programs in which you set the proxy 127.0.0.1:12334 (SOCKS5 or HTTP) go through the server. Everything else goes as usual.")}
+                  </span>
+                </div>
+                <Switch
+                  label={t("Proxy instead of the VPN")}
+                  value={proxyMode}
+                  onChange={(value) => {
+                    setProxyMode(value);
+                    saveStoredJson("vpn4tv-proxy-mode", value);
+                  }}
+                />
+              </div>
+              {/* VPN4TV: the service on macOS has no such block (boxdd/kill_switch.go). */}
+              {host.platform !== "darwin" && (
+                <div className="settings-row">
+                  <div className={styles.rowText}>
+                    <span className="settings-row-label">{t("No internet without the VPN")}</span>
+                    <span className="hint">
+                      {t("If the VPN drops, the internet stays closed until it is back or you press Disconnect. The local network goes on working.")}
+                    </span>
+                  </div>
+                  <Switch
+                    label={t("No internet without the VPN")}
+                    value={killSwitch}
+                    onChange={(value) => {
+                      setKillSwitch(value);
+                      saveStoredJson("vpn4tv-kill-switch", value);
+                    }}
+                  />
+                </div>
+              )}
               {/* VPN4TV: crash dumps reach support only if we send them. */}
               <div className="settings-row">
                 <span className="settings-row-label">{t("Send crash reports")}</span>
@@ -480,6 +580,15 @@ function AppSettingsContent({
           </>
         )}
       </div>
+      {networks && (
+        <VPN4TVNetworksDialog
+          host={host}
+          onClose={() => {
+            setNetworks(false);
+            setQuietNetworks(loadQuietNetworks());
+          }}
+        />
+      )}
       {perApp && (
         <VPN4TVPerAppDialog
           host={host}
@@ -1326,6 +1435,7 @@ function VPN4TVDeviceIdRow() {
   const { t } = useI18n();
   const host = useDesktopHost();
   const [deviceId, setDeviceId] = useState("");
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
     host?.profiles.vpn4tvDeviceId().then(setDeviceId).catch(() => setDeviceId(""));
   }, [host]);
@@ -1333,18 +1443,26 @@ function VPN4TVDeviceIdRow() {
     return null;
   }
   return (
-    <div className="settings-row">
-      <span className="settings-row-label">{t("Device ID")}</span>
-      <button
-        type="button"
-        className="link-button"
-        title={t("Copy")}
-        onClick={() => {
-          void navigator.clipboard.writeText(deviceId);
-        }}
-      >
-        <code>{deviceId}</code>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="nav-row"
+      title={t("Copy")}
+      onClick={() => {
+        navigator.clipboard
+          .writeText(deviceId)
+          .then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          })
+          .catch(showError);
+      }}
+    >
+      <Icon name="computer" size={15} />
+      <span>{t("Device ID")}</span>
+      <code className="nav-row-detail" dir="ltr">
+        {deviceId}
+      </code>
+      <Icon name={copied ? "check" : "content_copy"} size={14} />
+    </button>
   );
 }

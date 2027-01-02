@@ -9,13 +9,18 @@ import { Button, CopyValue, Dialog, Spinner } from "../components/ui";
  * to support. The log goes with every level the screen has, unfiltered, as on Android. Also on the
  * service's error screen (DesktopSetupView): whoever cannot connect needs it most; the log is empty there.
  */
-export function SendToSupportDialog(props: { host: DesktopHost; logLines: () => string[]; onClose: () => void }) {
+export function SendToSupportDialog(props: {
+  host: DesktopHost;
+  /** Null where no log is on the screen: the app reads it itself. */
+  logLines: (() => string[]) | null;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<"ask" | "sending" | VPN4TVSupportReportResult>("ask");
   const send = () => {
     setPhase("sending");
     props.host.profiles
-      .vpn4tvSendSupportReport(props.logLines())
+      .vpn4tvSendSupportReport(props.logLines?.() ?? null)
       .then(setPhase)
       .catch(() => setPhase({ code: "", outcome: "failed" }));
   };
@@ -62,9 +67,12 @@ export function SendToSupportDialog(props: { host: DesktopHost; logLines: () => 
       <p>{text}</p>
       {phase.outcome !== "failed" && <CopyValue value={phase.code} />}
       <div className="row-actions dialog-actions">
-        <Button variant="primary" onClick={props.onClose}>
-          {t("Close")}
-        </Button>
+        <Button onClick={props.onClose}>{t("Close")}</Button>
+        {phase.outcome !== "failed" && (
+          <Button variant="primary" href="https://t.me/vpn4tv_support" target="_blank" rel="noreferrer">
+            {t("Open support")}
+          </Button>
+        )}
       </div>
     </Dialog>
   );

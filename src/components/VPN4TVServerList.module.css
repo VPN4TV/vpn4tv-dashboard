@@ -1,0 +1,103 @@
+.dialog {
+  display: flex;
+  flex-direction: column;
+  height: min(640px, 90vh);
+  overflow: hidden;
+}
+
+/* A closed dialog is not shown, whatever its own layout is. */
+.dialog:not([open]) {
+  display: none;
+}
+
+.frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+}
+
+.tools > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.tools > :last-child {
+  flex: 0 0 170px;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-8));
+  overflow-y: auto;
+}
+
+.country {
+  padding: var(--space-12) var(--space-8) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+}
+
+.server {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: var(--space-4) var(--space-8);
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.server:hover,
+.server:focus-visible {
+  background: var(--hover);
+}
+
+.check {
+  display: inline-flex;
+  flex: 0 0 16px;
+  color: var(--accent);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delay {
+  flex: none;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.delay.good {
+  color: var(--good);
+}
+
+.delay.medium {
+  color: var(--medium);
+}
+
+.delay.bad {
+  color: var(--bad);
+}
+
+.silent {
+  color: var(--text-faint);
+}

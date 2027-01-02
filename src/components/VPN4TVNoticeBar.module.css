@@ -1,0 +1,27 @@
+.bar {
+  display: flex;
+  gap: var(--space-10);
+  align-items: center;
+  padding: var(--space-10) var(--space-12);
+  background: var(--info-soft);
+  border-radius: var(--radius-lg);
+}
+
+.bar > svg {
+  flex: none;
+  color: var(--info);
+}
+
+.grave {
+  background: var(--medium-soft);
+}
+
+.grave > svg {
+  color: var(--medium);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

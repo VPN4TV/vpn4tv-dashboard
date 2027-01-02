@@ -6,10 +6,12 @@ import { useApi } from "../app/context";
 import { showError } from "../app/errorStore";
 import { usePendingValue } from "../app/hooks";
 import { useI18n } from "../app/i18n";
+import { measureServers } from "../app/measured";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
 import { StreamStates } from "../components/StreamBanner";
 import { Badge, Card, IconButton, MenuItem, Spinner, useContextMenu } from "../components/ui";
+import { ServerDelay, ServerTools, useServerName, useServerSections } from "../components/VPN4TVServerList";
 import type { Group, GroupItem } from "../gen/daemon/started_service_pb";
 import styles from "./GroupsView.module.css";
 import { cx } from "../lib/cx";
@@ -52,8 +54,7 @@ function GroupCard(props: { group: Group }) {
 
   const runURLTest = () => {
     setTesting(true);
-    api
-      .urlTest(group.tag)
+    (group.selectable ? measureServers(api, group.tag) : api.urlTest(group.tag))
       .catch(showError)
       .finally(() => setTesting(false));
   };
@@ -95,7 +96,9 @@ function GroupCard(props: { group: Group }) {
           </>
         }
       >
-        {expanded ? (
+        {expanded && group.selectable ? (
+          <ServersByCountry group={group} selected={selected} onSelect={selectItem} />
+        ) : expanded ? (
           <div className={styles.groupItems}>
             {group.items.map((item) => (
               <GroupItemCard
@@ -125,9 +128,37 @@ function GroupCard(props: { group: Group }) {
   );
 }
 
+/** VPN4TV: the servers of a key are many: by country, with a box to find one in. */
+function ServersByCountry(props: { group: Group; selected: string; onSelect: (item: GroupItem) => void }) {
+  const { t } = useI18n();
+  const { sections, query, setQuery, order, setOrder } = useServerSections(props.group);
+  return (
+    <div className={styles.servers}>
+      <ServerTools query={query} onQuery={setQuery} order={order} onOrder={setOrder} />
+      {sections.map((section) => (
+        <section key={section.key}>
+          {section.title !== "" && <h4 className={styles.country}>{section.title}</h4>}
+          <div className={styles.groupItems}>
+            {section.items.map((item) => (
+              <GroupItemCard
+                key={item.tag}
+                item={item}
+                selected={item.tag === props.selected}
+                onSelect={() => props.onSelect(item)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+      {sections.length === 0 && <p className="secondary-text">{t("Nothing found")}</p>}
+    </div>
+  );
+}
+
 function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: () => void }) {
   const api = useApi();
   const { t } = useI18n();
+  const name = useServerName();
   const item = props.item;
   const menu = useContextMenu(
     <MenuItem icon="speed" onSelect={() => api.urlTest(item.tag).catch(showError)}>
@@ -143,14 +174,10 @@ function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: ()
         onClick={props.onSelect}
         {...menu.triggerProps}
       >
-        <span className={styles.itemTag}>{item.tag}</span>
+        <span className={styles.itemTag}>{name(item)}</span>
         <span className={styles.itemMeta}>
           <span>{proxyDisplayType(item.type)}</span>
-          {item.urlTestDelay > 0 && (
-            <span className={cx(styles.delayText, styles[urlTestDelayTone(item.urlTestDelay)])}>
-              {item.urlTestDelay}ms
-            </span>
-          )}
+          <ServerDelay item={item} className={styles.delayText} />
         </span>
       </button>
       {menu.element}

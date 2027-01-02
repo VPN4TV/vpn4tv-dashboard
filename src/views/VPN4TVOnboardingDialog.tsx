@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../app/i18n";
 import type { DesktopHost, VPN4TVOnboardingSession } from "../app/desktop";
 import { showError } from "../app/errorStore";
-import { Button, Dialog, QRCode } from "../components/ui";
+import { pasteKey } from "../app/windowInput";
+import { Icon } from "../components/Icon";
+import { Button, Dialog, IconButton, QRCode, Spinner } from "../components/ui";
 import { VPN4TVManualImportDialog } from "./VPN4TVManualImportDialog";
 
 export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () => void }) {
@@ -20,6 +22,27 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
   const [expired, setExpired] = useState(false);
   const [manualImport, setManualImport] = useState(false);
   const [proxy, setProxy] = useState<string | null>(null);
+  // The server has answered: the code works, and the key is waited for.
+  const [online, setOnline] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [ownKey, setOwnKey] = useState<string | null>(null);
+  const [renewing, setRenewing] = useState(false);
+  const [renewal, setRenewal] = useState<string | null>(null);
+
+  useEffect(() => {
+    let stale = false;
+    props.host.profiles
+      .vpn4tvOwnKey()
+      .then((id) => {
+        if (!stale) {
+          setOwnKey(id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [props.host]);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,9 +71,11 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
           break;
         case "online":
           setOffline(false);
+          setOnline(true);
           break;
         case "offline":
           setOffline(true);
+          setOnline(false);
           break;
         case "expired":
           setExpired(true);
@@ -76,6 +101,7 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
   const restart = () => {
     setExpired(false);
     setOffline(false);
+    setOnline(false);
     setSession(null);
     setProxy(null);
     props.host.vpn4tvOnboarding.restart().then(setSession).catch(showError);
@@ -85,9 +111,51 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
     props.host.vpn4tvOnboarding.openExternal(link).catch(showError);
   };
 
+  const copyCode = () => {
+    if (session === null) {
+      return;
+    }
+    navigator.clipboard
+      .writeText(session.code)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(showError);
+  };
+
+  // Whoever comes back after paying needs no second key: the same link works again.
+  const renew = async (id: string) => {
+    setRenewing(true);
+    setRenewal(null);
+    try {
+      await props.host.profiles.updateRemote(id);
+      const info = await props.host.profiles.vpn4tvSubscriptionInfo(id);
+      if (info?.expireEpochSec !== undefined && info.expireEpochSec > 0 && info.expireEpochSec * 1000 < Date.now()) {
+        setRenewal(t("Expired"));
+        return;
+      }
+      await props.host.profiles.select(id);
+      props.onClose();
+      props.host.service.start().catch(showError);
+    } catch (error) {
+      setRenewal(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRenewing(false);
+    }
+  };
+
   return (
     <Dialog onClose={props.onClose}>
-      <h3>{t("Add Key")}</h3>
+      <h3 data-takes-keys>{t("Add Key")}</h3>
+      {ownKey !== null && imported === null && (
+        <div className="vpn4tv-own-key">
+          <span>{renewal ?? t("Your key is already here. After payment it refreshes by itself.")}</span>
+          <Button disabled={renewing} onClick={() => void renew(ownKey)}>
+            {renewing ? t("Updating...") : t("Refresh and connect")}
+          </Button>
+        </div>
+      )}
       {imported !== null ? (
         <p className="vpn4tv-onboarding-ok">{t("Added: {name}").replace("{name}", imported)}</p>
       ) : (
@@ -109,11 +177,16 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
               </div>
               <div className="vpn4tv-onboarding-side">
                 <span className="secondary-text">{t("Your code")}</span>
-                {/* Read digit by digit: as one number a screen reader says "five billion…". */}
-                <div className="vpn4tv-onboarding-code" aria-hidden="true">{session.codeDisplay}</div>
-                <span className="visually-hidden">
-                  {session.codeDisplay.replace(/\D/g, "").split("").join(" ")}
-                </span>
+                <div className="vpn4tv-onboarding-digits">
+                  {/* Read digit by digit: as one number a screen reader says "five billion…". */}
+                  <div className="vpn4tv-onboarding-code" aria-hidden="true">{session.codeDisplay}</div>
+                  <span className="visually-hidden">
+                    {session.codeDisplay.replace(/\D/g, "").split("").join(" ")}
+                  </span>
+                  <IconButton title={t("Copy code")} aria-label={t("Copy code")} onClick={copyCode}>
+                    <Icon name={copied ? "check" : "content_copy"} size={15} />
+                  </IconButton>
+                </div>
                 <Button variant="primary" onClick={() => open(session.deepLink)}>
                   {t("Open Telegram")}
                 </Button>
@@ -129,25 +202,31 @@ export function VPN4TVOnboardingDialog(props: { host: DesktopHost; onClose: () =
             )
           )}
           {expired && <p className="secondary-text">{t("The code has expired.")}</p>}
-          {userName !== null && (
+          {userName !== null ? (
             <p className="vpn4tv-onboarding-user" role="status" aria-live="polite">
-              {userName}
+              <Spinner /> {userName}
             </p>
+          ) : (
+            online &&
+            !expired && (
+              <p className="secondary-text" role="status" aria-live="polite">
+                <Spinner /> {t("Connected. Waiting for the key")}
+              </p>
+            )
           )}
           {offline && (
-            <>
-              <p className="secondary-text">
-                {t("Can't reach the server? Add the key link manually instead.")}
-              </p>
-              <div className="row-actions">
-                <Button onClick={() => setManualImport(true)}>{t("Manual Import")}</Button>
-              </div>
-            </>
+            <p className="secondary-text">{t("Can't reach the server? Add the key link manually instead.")}</p>
           )}
           {failure !== null && <p className="error-text">{failure}</p>}
         </>
       )}
       <div className="row-actions dialog-actions">
+        {imported === null && (
+          <>
+            <Button onClick={() => void pasteKey(props.host, () => setManualImport(true))}>{t("Paste key")}</Button>
+            <Button onClick={() => setManualImport(true)}>{t("Manual Import")}</Button>
+          </>
+        )}
         <Button onClick={props.onClose}>{t("Close")}</Button>
       </div>
       {manualImport && (

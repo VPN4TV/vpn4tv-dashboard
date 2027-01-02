@@ -43,6 +43,9 @@ export function detectSystemLanguage(): Language {
     if (lower.startsWith("ar")) {
       return "ar";
     }
+    if (lower.startsWith("es")) {
+      return "es";
+    }
     if (lower.startsWith("en")) {
       return "en";
     }

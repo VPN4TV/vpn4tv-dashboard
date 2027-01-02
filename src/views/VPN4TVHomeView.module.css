@@ -68,10 +68,13 @@
   gap: 10px;
 }
 
-.delay {
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  color: var(--text-secondary, #9a9aa6);
+/* Wide enough for the longest of our own names, as the list it opens. */
+.serverChoice {
+  display: flex;
+  width: auto;
+  min-width: 220px;
+  max-width: 320px;
+  text-align: start;
 }
 
 .traffic {

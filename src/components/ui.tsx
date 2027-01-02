@@ -856,14 +856,24 @@ export function Field(props: { label: ReactNode; children: ReactElement<{ id?: s
   );
 }
 
-export function SearchInput(props: { value: string; onChange: (value: string) => void }) {
+export function SearchInput(props: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  autoFocus?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <div className="search-input">
       <Icon name="search" size={14} />
       <input
         className="input"
-        placeholder={t("Search")}
+        // VPN4TV: Ctrl+F comes here (app/windowInput.ts).
+        data-search
+        spellCheck={false}
+        autoFocus={props.autoFocus}
+        placeholder={props.placeholder ?? t("Search")}
+        aria-label={props.placeholder ?? t("Search")}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
       />

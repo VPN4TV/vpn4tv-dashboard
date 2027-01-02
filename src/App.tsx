@@ -39,6 +39,8 @@ import {
 import { loadDisableDeprecatedWarnings } from "./app/deprecatedWarnings";
 import { dismissError, showError, useCurrentError } from "./app/errorStore";
 import { useDismiss, useStreamOutage, useUnaryOnce } from "./app/hooks";
+import { forgetMeasured } from "./app/measured";
+import { useWindowInput } from "./app/windowInput";
 import { I18nProvider, useI18n, type Translate } from "./app/i18n";
 import {
   DesktopRemoteControls,
@@ -88,6 +90,7 @@ import {
   TerminalThemeEditorView,
   TerminalThemePickerView,
 } from "./views/SettingsView";
+import { SendToSupportDialog } from "./views/SendToSupportDialog";
 import { SetupView } from "./views/SetupView";
 import { UpdatesGate } from "./views/UpdateViews";
 import { NetworkQualityView, STUNTestView, ToolsView } from "./views/ToolsView";
@@ -616,7 +619,13 @@ const FATAL_SETTLE_MILLISECONDS = 1500;
 
 function GlobalErrorDialog() {
   const { t } = useI18n();
+  const host = useDesktopHost();
   const message = useCurrentError();
+  const [reporting, setReporting] = useState(false);
+  // VPN4TV: whoever sees an error is a step away from a report with the log.
+  if (reporting && host !== null) {
+    return <SendToSupportDialog host={host} logLines={null} onClose={() => setReporting(false)} />;
+  }
   if (message === null) {
     return null;
   }
@@ -632,6 +641,16 @@ function GlobalErrorDialog() {
         >
           {t("Copy")}
         </Button>
+        {host !== null && (
+          <Button
+            onClick={() => {
+              setReporting(true);
+              dismissError();
+            }}
+          >
+            {t("Send to support")}
+          </Button>
+        )}
         <Button variant="primary" onClick={dismissError}>
           {t("Ok")}
         </Button>
@@ -761,6 +780,16 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
 
   const started = serviceStatusType === ServiceStatus_Type.STARTED;
   const hasGroups = started && groups.data.loaded && groups.data.groups.length > 0;
+  useEffect(() => forgetMeasured(), [started, api]);
+  // VPN4TV: in the order of the sidebar, as its numbers go.
+  useWindowInput(localHost, [
+    "overview",
+    ...(hasGroups ? ["groups"] : []),
+    ...(started ? ["connections"] : []),
+    "logs",
+    "tools",
+    "settings",
+  ]);
   const known = serviceStatus.phase !== "connecting" || serviceStatus.data.status !== null;
 
   const groupsKnown = groups.data.loaded || groups.phase === "error";

@@ -169,6 +169,20 @@ export interface VPN4TVSubscriptionInfo {
   expireEpochSec?: number;
 }
 
+/** VPN4TV: something to know beside the connection itself; the words for it are here. */
+export interface VPN4TVNotice {
+  /** Once it has been closed it does not come again under this name. */
+  id: string;
+  kind: "clock" | "other-vpn" | "quiet-network" | "proxy" | "left-out";
+  /** Of the other VPNs, the network or the servers. */
+  names: string[];
+  /** There is a page of the system settings for it. */
+  settings: boolean;
+}
+
+/** VPN4TV: a screen asked for from outside: add a key, or add the one in the clipboard. */
+export type VPN4TVOpenRequest = "add" | "paste";
+
 /** «Send to support»: sent now, kept to go by itself, or neither; the code is shown either way. */
 export interface VPN4TVSupportReportResult {
   code: string;
@@ -302,14 +316,31 @@ export interface DesktopHost {
     vpn4tvSubscriptionInfo(id: string): Promise<VPN4TVSubscriptionInfo | null>;
     /** VPN4TV: stable per-install id, shown in About for support. */
     vpn4tvDeviceId(): Promise<string>;
-    /** Import pasted proxy URIs, a subscription link, or a plain config. */
+    /** VPN4TV: a key that our server gives out and that is here already; null without one. */
+    vpn4tvOwnKey(): Promise<string | null>;
+    /** Import pasted proxy URIs, a subscription link, or a plain config. Without a name it takes the one in the key. */
     vpn4tvImportManual(name: string, content: string): Promise<string>;
+    /** VPN4TV: the key in the clipboard; false when there is no text in it. */
+    vpn4tvPasteKey(): Promise<boolean>;
+    /** VPN4TV: a file with a key, or with all the keys of this app. */
+    vpn4tvImportFile(fileName: string, text: string): Promise<void>;
+    /** VPN4TV: what keeps the VPN from working though the app is well. */
+    vpn4tvNotice(): Promise<VPN4TVNotice | null>;
+    vpn4tvCloseNotice(id: string): Promise<void>;
+    vpn4tvNoticeSettings(kind: VPN4TVNotice["kind"]): Promise<void>;
+    onVpn4tvNotice(listener: (notice: VPN4TVNotice | null) => void): () => void;
+    onVpn4tvOpen(listener: (request: VPN4TVOpenRequest) => void): () => void;
+    /** VPN4TV: the networks this computer is in. */
+    vpn4tvNetworks(): Promise<{ id: string; name: string }[]>;
+    /** VPN4TV: all the keys into one file, and back; how many new ones came, null when no file was picked. */
+    vpn4tvSaveKeys(): Promise<boolean>;
+    vpn4tvTakeKeys(): Promise<number | null>;
     /** Running executables, for setting up split tunnelling. */
     vpn4tvRunningApplications(): Promise<string[]>;
     /** Pick an application on disk; returns the name sing-box matches on. */
     vpn4tvPickApplication(): Promise<string | null>;
-    /** «Send to support»: the Logs screen's lines and this computer's state under a short code. */
-    vpn4tvSendSupportReport(logLines: string[]): Promise<VPN4TVSupportReportResult>;
+    /** «Send to support»: the Logs screen's lines (null: the app reads them itself) and this computer's state under a short code. */
+    vpn4tvSendSupportReport(logLines: string[] | null): Promise<VPN4TVSupportReportResult>;
     onChanged(listener: () => void): () => void;
     create(init: DesktopProfileCreate): Promise<void>;
     updateMetadata(id: string, patch: DesktopProfilePatch): Promise<void>;

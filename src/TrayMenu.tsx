@@ -19,8 +19,9 @@ import { I18nProvider, useI18n } from "./app/i18n";
 import { Icon } from "./components/Icon";
 import { Spinner, Switch } from "./components/ui";
 import { ServiceStatus_Type } from "./gen/daemon/started_service_pb";
-import type { Group } from "./gen/daemon/started_service_pb";
+import type { Group, GroupItem } from "./gen/daemon/started_service_pb";
 import { cx } from "./lib/cx";
+import { byCountry, fastest, isAuto } from "./lib/serverCountry";
 import { watchStoredValues } from "./lib/storage";
 import styles from "./TrayMenu.module.css";
 
@@ -29,7 +30,57 @@ const TRAY_LOCAL_SERVER: Server = { id: "tray-local", name: "sing-box", url: "",
 const HOVER_CLOSE_DELAY = 180;
 
 const GROUPS_SUBMENU = "\0groups";
+const COUNTRIES_SUBMENU = "\0countries";
 const PROFILES_SUBMENU = "\0profiles";
+
+/** VPN4TV: a line that opens into servers: a group of the core, or a country of a key. */
+interface ServerChoice {
+  key: string;
+  label: string;
+  /** The group of the core the servers are switched in. */
+  group: string;
+  items: GroupItem[];
+  selected: string;
+  /** A country has one; a group is measured instead. */
+  fastest: GroupItem | null;
+}
+
+function groupChoice(group: Group): ServerChoice {
+  return {
+    key: group.tag,
+    label: group.tag,
+    group: group.tag,
+    items: group.items,
+    selected: group.selected,
+    fastest: null,
+  };
+}
+
+/** The countries of the group the servers of a key are in; empty when they name none. */
+function countryChoices(group: Group | null, language: string, others: string): ServerChoice[] {
+  if (group === null) {
+    return [];
+  }
+  const found = byCountry(
+    group.items.filter((item) => !isAuto(item)),
+    (item) => item.tag,
+    language,
+  );
+  const choice = (key: string, label: string, items: GroupItem[]): ServerChoice => ({
+    key,
+    label,
+    group: group.tag,
+    items,
+    selected: items.some((item) => item.tag === group.selected) ? group.selected : "",
+    fastest: fastest(items),
+  });
+  return found.countries.length === 0
+    ? []
+    : [
+        ...found.countries.map(({ code, name, items }) => choice(code, name, items)),
+        ...(found.others.length > 0 ? [choice("others", others, found.others)] : []),
+      ];
+}
 
 function numericStyleValue(value: string): number {
   const parsed = Number.parseFloat(value);
@@ -213,7 +264,17 @@ function TrayMenuContent(props: { host: DesktopHost }) {
   };
 
   const selectableGroups = groups.data.groups.filter((group) => group.selectable);
+  const serverGroup = selectableGroups.find((group) => group.type === "selector") ?? selectableGroups[0] ?? null;
+  const countries = countryChoices(serverGroup, language, t("Others"));
+  const chosenCountry = countries.find((country) => country.selected !== "");
   const running = connected && started;
+  // VPN4TV: the countries are the one group of a key of ours; a configuration of one's own may have more.
+  const showGroups = selectableGroups.length > (countries.length > 0 ? 1 : 0);
+  const switchTo = (group: string, tag: string) => {
+    if (groups.data.groups.find((known) => known.tag === group)?.selected !== tag) {
+      api.switchServer(group, tag).catch(showError);
+    }
+  };
 
   const dismissOnBackground = (event: MouseEvent) => {
     if (event.target === event.currentTarget) {
@@ -237,9 +298,11 @@ function TrayMenuContent(props: { host: DesktopHost }) {
           />
         </div>
       ) : (
-        <GroupsCascade
-          groups={selectableGroups}
+        <ServersCascade
+          key={controller.activeKey}
+          choices={controller.activeKey === COUNTRIES_SUBMENU ? countries : selectableGroups.map(groupChoice)}
           api={api}
+          onSelect={switchTo}
           onMouseEnter={controller.cancelClose}
           onMouseLeave={controller.scheduleClose}
         />
@@ -283,7 +346,37 @@ function TrayMenuContent(props: { host: DesktopHost }) {
               </button>
             </div>
           )}
-          {running && selectableGroups.length > 0 && (
+          {running && countries.length > 0 && serverGroup !== null && (
+            <div className={styles.section}>
+              {serverGroup.items.filter(isAuto).map((item) => (
+                <button
+                  type="button"
+                  key={item.tag}
+                  className={styles.row}
+                  onMouseEnter={controller.close}
+                  onClick={() => switchTo(serverGroup.tag, item.tag)}
+                >
+                  <span className={styles.rowIcon}>
+                    {item.tag === serverGroup.selected && <Icon name="check" size={16} />}
+                  </span>
+                  <span className={styles.rowLabel}>
+                    {t("Auto — {server}", {
+                      server: groups.data.groups.find((group) => group.tag === item.tag)?.selected ?? "",
+                    })}
+                  </span>
+                  <Delay item={item} />
+                </button>
+              ))}
+              <ParentRow
+                menuKey={COUNTRIES_SUBMENU}
+                label={chosenCountry?.label ?? t("Country")}
+                detail={chosenCountry?.selected ?? ""}
+                checked={chosenCountry !== undefined}
+                controller={controller}
+              />
+            </div>
+          )}
+          {running && showGroups && (
             <div className={styles.section}>
               <ParentRow
                 menuKey={GROUPS_SUBMENU}
@@ -335,10 +428,20 @@ function TrayMenuContent(props: { host: DesktopHost }) {
   );
 }
 
+function Delay(props: { item: GroupItem }) {
+  return props.item.urlTestDelay > 0 ? (
+    <span className={cx(styles.delay, styles[urlTestDelayTone(props.item.urlTestDelay)])}>
+      {props.item.urlTestDelay}ms
+    </span>
+  ) : null;
+}
+
 function ParentRow(props: {
   menuKey: string;
   label: string;
   detail: string;
+  /** VPN4TV: beside lines with a mark, it has the place for one too. */
+  checked?: boolean;
   controller: SubmenuController;
 }) {
   const { menuKey, label, detail, controller } = props;
@@ -360,6 +463,9 @@ function ParentRow(props: {
         }
       }}
     >
+      {props.checked !== undefined && (
+        <span className={styles.rowIcon}>{props.checked && <Icon name="check" size={16} />}</span>
+      )}
       <span className={styles.rowLabel}>{label}</span>
       {detail !== "" && <span className={styles.rowDetail}>{detail}</span>}
       <Icon name="keyboard_arrow_right" size={16} />
@@ -367,18 +473,19 @@ function ParentRow(props: {
   );
 }
 
-function GroupsCascade(props: {
-  groups: Group[];
+function ServersCascade(props: {
+  choices: ServerChoice[];
   api: DaemonApi;
+  onSelect: (group: string, tag: string) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
-  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const closeTimer = useRef<number | null>(null);
   const cascadeRef = useRef<HTMLDivElement>(null);
-  const activeGroup = props.groups.find((group) => group.tag === activeTag) ?? null;
-  const largestGroup = props.groups.reduce<Group | null>(
-    (largest, group) => largest === null || group.items.length > largest.items.length ? group : largest,
+  const active = props.choices.find((choice) => choice.key === activeKey) ?? null;
+  const largest = props.choices.reduce<ServerChoice | null>(
+    (found, choice) => (found === null || choice.items.length > found.items.length ? choice : found),
     null,
   );
 
@@ -390,15 +497,15 @@ function GroupsCascade(props: {
   };
   const close = () => {
     cancelClose();
-    setActiveTag(null);
+    setActiveKey(null);
   };
   const scheduleClose = () => {
     cancelClose();
     closeTimer.current = window.setTimeout(close, HOVER_CLOSE_DELAY);
   };
-  const open = (tag: string) => {
+  const open = (key: string) => {
     cancelClose();
-    setActiveTag(() => tag);
+    setActiveKey(() => key);
   };
 
   useLayoutEffect(() => {
@@ -417,23 +524,24 @@ function GroupsCascade(props: {
       onMouseLeave={props.onMouseLeave}
     >
       <div className={styles.submenu}>
-        <GroupsSubmenu
-          groups={props.groups}
+        <ChoicesSubmenu
+          choices={props.choices}
           api={props.api}
-          activeTag={activeTag}
+          activeKey={activeKey}
+          onSelect={props.onSelect}
           onOpen={open}
           onClose={close}
         />
       </div>
       <div
-        className={cx(styles.nodeSlot, activeGroup === null && styles.nodeSlotInactive)}
+        className={cx(styles.nodeSlot, active === null && styles.nodeSlotInactive)}
         onMouseEnter={cancelClose}
         onMouseLeave={scheduleClose}
       >
-        {largestGroup !== null && <GroupNodesPlaceholder group={largestGroup} />}
-        {activeGroup !== null && (
+        {largest !== null && <ServersPlaceholder choice={largest} />}
+        {active !== null && (
           <div className={styles.submenu} data-tray-cascade-level="2">
-            <GroupNodes group={activeGroup} api={props.api} onClose={close} />
+            <ChoiceServers choice={active} api={props.api} onSelect={props.onSelect} onClose={close} />
           </div>
         )}
       </div>
@@ -441,11 +549,12 @@ function GroupsCascade(props: {
   );
 }
 
-function GroupsSubmenu(props: {
-  groups: Group[];
+function ChoicesSubmenu(props: {
+  choices: ServerChoice[];
   api: DaemonApi;
-  activeTag: string | null;
-  onOpen: (tag: string) => void;
+  activeKey: string | null;
+  onSelect: (group: string, tag: string) => void;
+  onOpen: (key: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -460,7 +569,8 @@ function GroupsSubmenu(props: {
         onMouseEnter={props.onClose}
         onClick={() => {
           setTestingAll(true);
-          Promise.all(props.groups.map((group) => props.api.urlTest(group.tag)))
+          const groups = new Set(props.choices.map((choice) => choice.group));
+          Promise.all([...groups].map((group) => props.api.urlTest(group)))
             .catch(showError)
             .finally(() => setTestingAll(false));
         }}
@@ -482,52 +592,71 @@ function GroupsSubmenu(props: {
         <span className={styles.rowLabel}>{t("Close All Connections")}</span>
       </button>
       <div className={styles.section}>
-        {props.groups.map((group) => (
-          <button
-            type="button"
-            key={group.tag}
-            className={cx(styles.row, props.activeTag === group.tag && styles.rowActive)}
-            aria-haspopup="menu"
-            aria-expanded={props.activeTag === group.tag}
-            data-tray-submenu-parent="2"
-            data-tray-submenu-active={props.activeTag === group.tag}
-            onMouseEnter={() => props.onOpen(group.tag)}
-            onClick={() => props.onOpen(group.tag)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight" || event.key === "Enter") {
-                event.preventDefault();
-                props.onOpen(group.tag);
-              }
-            }}
-          >
-            <span className={styles.rowLabel}>{group.tag}</span>
-            {group.selected !== "" && <span className={styles.rowDetail}>{group.selected}</span>}
-            <Icon name="keyboard_arrow_right" size={16} />
-          </button>
-        ))}
+        {props.choices.map((choice) =>
+          choice.fastest !== null && choice.items.length === 1 ? (
+            <button
+              type="button"
+              key={choice.key}
+              className={styles.row}
+              onMouseEnter={props.onClose}
+              onClick={() => props.onSelect(choice.group, choice.items[0].tag)}
+            >
+              <span className={styles.rowIcon}>
+                {choice.selected !== "" && <Icon name="check" size={16} />}
+              </span>
+              <span className={styles.rowLabel}>{choice.label}</span>
+              <Delay item={choice.items[0]} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              key={choice.key}
+              className={cx(styles.row, props.activeKey === choice.key && styles.rowActive)}
+              aria-haspopup="menu"
+              aria-expanded={props.activeKey === choice.key}
+              data-tray-submenu-parent="2"
+              data-tray-submenu-active={props.activeKey === choice.key}
+              onMouseEnter={() => props.onOpen(choice.key)}
+              onClick={() => props.onOpen(choice.key)}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowRight" || event.key === "Enter") {
+                  event.preventDefault();
+                  props.onOpen(choice.key);
+                }
+              }}
+            >
+              {choice.fastest !== null && (
+                <span className={styles.rowIcon}>
+                  {choice.selected !== "" && <Icon name="check" size={16} />}
+                </span>
+              )}
+              <span className={styles.rowLabel}>{choice.label}</span>
+              {choice.selected !== "" && <span className={styles.rowDetail}>{choice.selected}</span>}
+              <Icon name="keyboard_arrow_right" size={16} />
+            </button>
+          ),
+        )}
       </div>
     </>
   );
 }
 
-function GroupNodes(props: { group: Group; api: DaemonApi; onClose: () => void }) {
+function ChoiceServers(props: {
+  choice: ServerChoice;
+  api: DaemonApi;
+  onSelect: (group: string, tag: string) => void;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
-  const group = props.group;
+  const choice = props.choice;
   const [testing, setTesting] = useState(false);
 
   const runURLTest = () => {
     setTesting(true);
     props.api
-      .urlTest(group.tag)
+      .urlTest(choice.group)
       .catch(showError)
       .finally(() => setTesting(false));
-  };
-
-  const selectItem = (tag: string) => {
-    if (tag === group.selected) {
-      return;
-    }
-    props.api.switchServer(group.tag, tag).catch(showError);
   };
 
   return (
@@ -536,7 +665,9 @@ function GroupNodes(props: { group: Group; api: DaemonApi; onClose: () => void }
         type="button"
         className={styles.row}
         disabled={testing}
-        onClick={runURLTest}
+        onClick={
+          choice.fastest === null ? runURLTest : () => props.onSelect(choice.group, fastest(choice.items).tag)
+        }
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft") {
             event.preventDefault();
@@ -548,15 +679,16 @@ function GroupNodes(props: { group: Group; api: DaemonApi; onClose: () => void }
         <span className={styles.rowIcon}>
           {testing ? <Spinner /> : <Icon name="speed" size={16} />}
         </span>
-        <span className={styles.rowLabel}>{t("URLTest")}</span>
+        <span className={styles.rowLabel}>{choice.fastest === null ? t("URLTest") : t("The fastest")}</span>
+        {choice.fastest !== null && <Delay item={choice.fastest} />}
       </button>
       <div className={styles.submenuList}>
-        {group.items.map((item) => (
+        {choice.items.map((item) => (
           <button
             type="button"
             key={item.tag}
             className={styles.row}
-            onClick={() => selectItem(item.tag)}
+            onClick={() => props.onSelect(choice.group, item.tag)}
             onKeyDown={(event) => {
               if (event.key === "ArrowLeft") {
                 event.preventDefault();
@@ -566,14 +698,10 @@ function GroupNodes(props: { group: Group; api: DaemonApi; onClose: () => void }
             }}
           >
             <span className={styles.rowIcon}>
-              {item.tag === group.selected && <Icon name="check" size={16} />}
+              {item.tag === choice.selected && <Icon name="check" size={16} />}
             </span>
             <span className={styles.rowLabel}>{item.tag}</span>
-            {item.urlTestDelay > 0 && (
-              <span className={cx(styles.delay, styles[urlTestDelayTone(item.urlTestDelay)])}>
-                {item.urlTestDelay}ms
-              </span>
-            )}
+            <Delay item={item} />
           </button>
         ))}
       </div>
@@ -581,7 +709,7 @@ function GroupNodes(props: { group: Group; api: DaemonApi; onClose: () => void }
   );
 }
 
-function GroupNodesPlaceholder(props: { group: Group }) {
+function ServersPlaceholder(props: { choice: ServerChoice }) {
   return (
     <div className={cx(styles.submenu, styles.submenuPlaceholder)} aria-hidden="true">
       <div className={styles.row}>
@@ -589,7 +717,7 @@ function GroupNodesPlaceholder(props: { group: Group }) {
         <span className={styles.rowLabel}>URLTest</span>
       </div>
       <div className={styles.submenuList}>
-        {props.group.items.map((item) => (
+        {props.choice.items.map((item) => (
           <div key={item.tag} className={styles.row}>
             <span className={styles.rowIcon} />
             <span className={styles.rowLabel}>{item.tag}</span>

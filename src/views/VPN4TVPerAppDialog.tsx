@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { DesktopHost } from "../app/desktop";
 import { showError } from "../app/errorStore";
 import { useI18n } from "../app/i18n";
-import { Button, Dialog, Select } from "../components/ui";
+import { Button, Dialog, SearchInput, Select } from "../components/ui";
 import { loadStoredJson, saveStoredJson } from "../lib/storage";
 
 export type PerAppMode = "off" | "exclude" | "include";
@@ -41,6 +41,7 @@ export function VPN4TVPerAppDialog(props: { host: DesktopHost; onClose: () => vo
   const [value, setValue] = useState<PerAppProxy>(loadPerAppProxy);
   const [running, setRunning] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +68,8 @@ export function VPN4TVPerAppDialog(props: { host: DesktopHost; onClose: () => vo
     const selected = new Set(value.apps);
     return [...value.apps, ...running.filter((app) => !selected.has(app))];
   }, [value.apps, running]);
+  const wanted = query.trim().toLocaleLowerCase();
+  const found = listed.filter((app) => app.toLocaleLowerCase().includes(wanted));
 
   const persist = (next: PerAppProxy) => {
     setValue(next);
@@ -115,8 +118,9 @@ export function VPN4TVPerAppDialog(props: { host: DesktopHost; onClose: () => vo
       </p>
       {value.mode !== "off" && (
         <>
+          <SearchInput value={query} onChange={setQuery} />
           <ul className="vpn4tv-app-list">
-            {listed.map((app) => (
+            {found.map((app) => (
               <li key={app}>
                 <label className="vpn4tv-app-row">
                   <input
@@ -132,6 +136,9 @@ export function VPN4TVPerAppDialog(props: { host: DesktopHost; onClose: () => vo
           {loading && <p className="secondary-text">{t("Loading...")}</p>}
           {!loading && listed.length === 0 && (
             <p className="secondary-text">{t("Nothing is running to pick from.")}</p>
+          )}
+          {listed.length > 0 && found.length === 0 && (
+            <p className="secondary-text">{t("Nothing found")}</p>
           )}
           <div className="row-actions">
             <Button onClick={addManually}>{t("Add application...")}</Button>

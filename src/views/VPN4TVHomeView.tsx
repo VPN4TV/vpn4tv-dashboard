@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { formatBytes, urlTestDelayTone } from "../api/format";
+import { formatBytes } from "../api/format";
 import { useStream } from "../api/stream";
 import { useApi } from "../app/context";
 import {
@@ -16,8 +16,13 @@ import {
   type VPN4TVSubscriptionInfo,
 } from "../app/desktop";
 import { showError } from "../app/errorStore";
+import { obeyAtHome, type HomeCommand } from "../app/homeCommands";
 import { useI18n } from "../app/i18n";
+import { measureServers, useMeasured } from "../app/measured";
+import { useLatestRef } from "../app/useLatest";
 import { Button, Select } from "../components/ui";
+import { VPN4TVNoticeBar } from "../components/VPN4TVNoticeBar";
+import { ServerDelay, useServerName, VPN4TVServersDialog } from "../components/VPN4TVServerList";
 import { ServiceStatus_Type } from "../gen/daemon/started_service_pb";
 import { VPN4TVOnboardingDialog } from "./VPN4TVOnboardingDialog";
 import { VPN4TVProfilesDialog } from "./VPN4TVProfilesDialog";
@@ -38,7 +43,9 @@ export function VPN4TVHomeView() {
   const [busy, setBusy] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [subscription, setSubscription] = useState<VPN4TVSubscriptionInfo | null>(null);
-  const [testing, setTesting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const { asking: testing } = useMeasured();
+  const serverName = useServerName();
   const [profilesLoaded, setProfilesLoaded] = useState(false);
   const onboardingPrompted = useRef(false);
 
@@ -127,21 +134,18 @@ export function VPN4TVHomeView() {
     if (serverGroup === null) {
       return;
     }
-    setTesting(true);
-    api
-      .urlTest(serverGroup.tag)
-      .catch(showError)
-      .finally(() => setTesting(false));
+    measureServers(api, serverGroup.tag).catch(showError);
   };
 
   // Right after connecting almost nothing has a measured delay yet, so the
   // picker is useless until the core gets around to it. Nudge it, as Android does.
+  // Those that do not answer are known by it too.
   useEffect(() => {
     if (!started || serverGroup === null) {
       return;
     }
     const timer = setTimeout(() => {
-      api.urlTest(serverGroup.tag).catch(() => {});
+      measureServers(api, serverGroup.tag, false).catch(() => {});
     }, 1500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,6 +215,39 @@ export function VPN4TVHomeView() {
       .finally(() => setUpdating(false));
   };
 
+  const obey = useLatestRef((command: HomeCommand) => {
+    switch (command) {
+      case "home":
+        setOnboarding(false);
+        setManageProfiles(false);
+        break;
+      case "toggle":
+        // The second press of a hasty one is no Cancel either: toggle() sees to that.
+        if (!busy && statusType !== ServiceStatus_Type.STOPPING && (selected !== null || starting)) {
+          toggle();
+        }
+        break;
+      case "update":
+        if (selected?.type === "remote" && !updating) {
+          update();
+        }
+        break;
+      case "add":
+        setOnboarding(true);
+        break;
+      case "servers":
+        if (started && serverGroup !== null) {
+          setChoosing(true);
+        }
+        break;
+    }
+  });
+  // The keys first: without them there is nothing to connect with yet.
+  useEffect(
+    () => (profilesLoaded ? obeyAtHome((command) => obey.current(command)) : undefined),
+    [profilesLoaded, obey],
+  );
+
   const statusLabel = started
     ? t("Connected")
     : starting
@@ -229,6 +266,8 @@ export function VPN4TVHomeView() {
           </Button>
         )}
       </header>
+
+      {host !== null && <VPN4TVNoticeBar host={host} onConnect={toggle} />}
 
       {selected !== null && (
         <div className={styles.profile}>
@@ -284,25 +323,17 @@ export function VPN4TVHomeView() {
           <>
             <div className={styles.server}>
               <span className="secondary-text">{t("Server")}</span>
-              <Select<string>
-                wideMenu
-                options={serverGroup.items.map((item) => ({
-                  value: item.tag,
-                  label:
-                    item.urlTestDelay > 0 ? `${item.tag} · ${item.urlTestDelay}ms` : item.tag,
-                }))}
-                value={serverGroup.selected}
-                onChange={(tag) => {
-                  if (tag !== serverGroup.selected) {
-                    api.switchServer(serverGroup.tag, tag).catch(showError);
-                  }
-                }}
-              />
-              {selectedServer !== null && selectedServer.urlTestDelay > 0 && (
-                <span className={styles.delay} data-tone={urlTestDelayTone(selectedServer.urlTestDelay)}>
-                  {selectedServer.urlTestDelay}ms
+              <button
+                type="button"
+                className={`select ${styles.serverChoice}`}
+                aria-haspopup="dialog"
+                onClick={() => setChoosing(true)}
+              >
+                <span className="select-value">
+                  {selectedServer === null ? serverGroup.selected : serverName(selectedServer)}
                 </span>
-              )}
+              </button>
+              {selectedServer !== null && <ServerDelay item={selectedServer} />}
               <Button disabled={testing} onClick={testAll}>
                 {testing ? t("Testing...") : t("Test All")}
               </Button>
@@ -337,6 +368,10 @@ export function VPN4TVHomeView() {
 
       {onboarding && host !== null && (
         <VPN4TVOnboardingDialog host={host} onClose={() => setOnboarding(false)} />
+      )}
+
+      {choosing && started && serverGroup !== null && (
+        <VPN4TVServersDialog group={serverGroup} onClose={() => setChoosing(false)} />
       )}
 
       {manageProfiles && host !== null && (
