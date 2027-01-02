@@ -531,7 +531,15 @@ function AppSettingsContent({
               </div>
               {settings.trayEnabled && (
                 <div className="settings-row">
-                  <span className="settings-row-label">{t("Keep Tray in Background")}</span>
+                  <div className={styles.rowText}>
+                    <span className="settings-row-label">{t("Keep Tray in Background")}</span>
+                    {/* VPN4TV: on the Mac a closed window leaves the program in the Dock. */}
+                    {host.platform !== "darwin" && (
+                      <span className="hint">
+                        {t("When this is off, closing the window quits the program and turns the VPN off.")}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     className={settings.trayInBackground ? "switch on" : "switch"}
